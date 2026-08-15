@@ -238,9 +238,41 @@ platform fee Safe (`0x12eb25bc…8be4`) and the vault owner.
 - Repeatable every fee-accrual cycle; run persistently it drives platform + owner fee capture on all
   V4/Infinity positions toward zero, a permanent revenue drain rather than a one-shot.
 - **Honest bound:** it never touches principal and never dilutes other depositors, so it does not
-  reach major-loss scale. On today's deployment (92 vaults, largest sampled ≈ $2.7k) the absolute
-  take is cents; the magnitude scales with vault size and fee income, not with attacker capital.
-  Severity is therefore Medium, not High.
+  reach major-loss scale. The magnitude scales with vault size and fee income, not with attacker
+  capital. Severity is therefore Medium, not High.
+
+#### Measured live exposure
+
+Only vaults holding a **Uniswap V4 or PancakeSwap Infinity** position are affected — V3-family
+positions (Uniswap V3, PancakeSwap V3, SushiSwap V3, Aerodrome Slipstream) are not. Enumerating
+`allVaults` and classifying every tracked position by whether its manager exposes
+`poolManager()` / `clPoolManager()`:
+
+| Chain | Vaults | With positions | **V4/Infinity vaults** |
+|---|---|---|---|
+| Ethereum | 4 | 0 | 0 |
+| Polygon | 10 | 2 | **1** |
+| Arbitrum | 3 | 1 | **1** |
+| BSC | 27 | 3 | **1** |
+| HyperEVM | 7 | 1 | 0 |
+| Base | 41 | — | *not reachable from this environment* |
+
+Current stealable amount on the three affected vaults (`f = 500 bps + vaultOwnerFeeBasisPoint`):
+
+| Vault | TVL | `f` | Pending LP fees | **`f × owed` at risk now** |
+|---|---|---|---|---|
+| Polygon `0x8acbf2ba…ba51` (DAI/USDT0) | ≈ $740 | 20% | 0.0764 DAI + 0.0791 USDT0 ≈ $0.156 | **≈ $0.031** |
+| Arbitrum `0x977fc8aa…de08` (cbBTC/WBTC) | ≈ $230 | 15% | ≈ 0.00000033 BTC ≈ $0.035 | **≈ $0.005** |
+| BSC `0x5d2f20a8…8a03` (USDC/USDT) | ≈ $10 | 15% | ≈ 0.0000019 units ≈ $0.000002 | **≈ $0.0000003** |
+
+**≈ $0.04 total, below the gas cost of executing it.** The bug is not economically live today; it is
+a structural leak that becomes material as TVL and fee income grow. The steady-state exposure is
+not the snapshot but the *rate*: run before each natural fee collection, it converts up to `f` × the
+entire LP-fee revenue of every V4/Infinity position into attacker profit. At $1M TVL earning 20% APR
+in fees with `f = 20%`, that is ≈ $40k/yr of platform + owner fee revenue.
+
+Base (41 vaults, the largest population, and the only chain with a sampled vault above $2.5k) could
+not be reached — see assumptions. Those figures are therefore a **lower bound over 51 of 92 vaults**.
 
 #### Why existing protections fail
 
@@ -263,6 +295,13 @@ platform fee Safe (`0x12eb25bc…8be4`) and the vault owner.
   advice and passes a conservative `slippageBps` gets an unexplained revert, while the attacker
   passing `slippageBps = 0` sails through. That asymmetry is a second, independent bug from the same
   root cause: **deposits with slippage protection are DoS'd on any V4/Infinity vault with pending fees.**
+
+  The check passes only when `pendingFees ≤ principalAdded × slippageBps/10_000`, so it reverts on
+  *small* deposits and *tight* slippage. This is live right now: on Polygon vault `0x8acbf2ba…ba51`
+  (0.0764 DAI pending, 126.6 DAI position principal), a depositor passing `slippageBps = 100` (1%)
+  must add ≥ 7.64 DAI of principal — ~6% of the whole position — or the deposit reverts; below
+  ~0.076 DAI it fails as a raw panic (0x11) rather than a named error. Unlike the value leak, this
+  effect needs no attacker and costs the protocol usability today.
 - **`_computeSharesFromDelta`'s `min` across tokens** limits the attacker to
   `min_i(f·owed_i/B_i)` — it caps but does not remove the leak (and equals the full `f·owed` whenever
   fees accrue roughly in the position's own token ratio, the common case).
@@ -331,9 +370,17 @@ handing back fee tokens mid-call.
   `0x55f4c8ab…cC226`) — only interfaces are vendored in this repo. F-1 depends on that behaviour; if a
   chain runs a fork whose `INCREASE_LIQUIDITY` does *not* realize fees, F-1 does not apply there.
 - **Fee parameters** were read live: `platformFeeBasisPoint = 500` on Ethereum/Polygon/Arbitrum/HyperEVM.
-  Base and BSC `eth_call` were refused by the API tier; Base's seeded config is taken from the
-  `initialize` event log in `onchain-data/`. If any chain runs `platformFeeBasisPoint = 0` **and** every
-  vault there has `vaultOwnerFeeBasisPoint = 0`, F-1's gain on that chain is zero.
+  Base's seeded config is taken from the `initialize` event log in `onchain-data/`. If any chain runs
+  `platformFeeBasisPoint = 0` **and** every vault there has `vaultOwnerFeeBasisPoint = 0`, F-1's gain
+  on that chain is zero.
+- **Base was not reachable** from this environment: Etherscan's free tier refuses `eth_call` on chain
+  8453 and every public Base RPC endpoint tried was blocked by the outbound proxy. Base holds 41 of
+  the 92 vaults and the largest balances sampled in `MAPPING.md`, so the measured F-1 exposure table
+  covers 51 of 92 vaults and is a lower bound. Re-running the enumeration against a Base RPC is the
+  single highest-value follow-up.
+- **Position classification** used `poolManager()` / `clPoolManager()` probes on each tracked
+  position's manager to separate V4-family from V3-family. A V4-family manager that does not expose
+  either getter would be misclassified as V3-family and its exposure under-counted.
 - **The 4th whitelisted delegatecall target** (`0x724a00c8…c4F5` → impl `0x16BF4C53…5608`) is unverified
   and has no source in this repo (gap register §1). It is whitelisted for `DELEGATECALL` on **every**
   vault, i.e. it runs in vault storage. If it is another V4-family strategy, F-1 applies to it too; if
