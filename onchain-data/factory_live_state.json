@@ -1,0 +1,50 @@
+{
+  "ethereum": {
+    "owner": "0x9a99252a76f7b40cbf2002a8db2977c85fa306df",
+    "paused": false,
+    "configManager": "0x67b82362d1501a82d12883e70d20eb2f140f4518",
+    "vaultImplementation": "0x9916bc6101951e1135650f2266030a68a0bc1333",
+    "weth": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+    "allVaultsLength": 4
+  },
+  "polygon": {
+    "owner": "0x9a99252a76f7b40cbf2002a8db2977c85fa306df",
+    "paused": false,
+    "configManager": "0x67b82362d1501a82d12883e70d20eb2f140f4518",
+    "vaultImplementation": "0x9916bc6101951e1135650f2266030a68a0bc1333",
+    "weth": "0x0d500b1d8e8ef31e21c99d1db9a6444d3adf1270",
+    "allVaultsLength": 10
+  },
+  "arbitrum": {
+    "owner": "0x9a99252a76f7b40cbf2002a8db2977c85fa306df",
+    "paused": false,
+    "configManager": "0x67b82362d1501a82d12883e70d20eb2f140f4518",
+    "vaultImplementation": "0x9916bc6101951e1135650f2266030a68a0bc1333",
+    "weth": "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",
+    "allVaultsLength": 3
+  },
+  "bsc": {
+    "owner": "0x9a99252a76f7b40cbf2002a8db2977c85fa306df",
+    "paused": false,
+    "configManager": "0x67b82362d1501a82d12883e70d20eb2f140f4518",
+    "vaultImplementation": "0x9916bc6101951e1135650f2266030a68a0bc1333",
+    "weth": "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c",
+    "allVaultsLength": 27
+  },
+  "base": {
+    "owner": "0x9a99252a76f7b40cbf2002a8db2977c85fa306df",
+    "paused": false,
+    "configManager": "0x67b82362d1501a82d12883e70d20eb2f140f4518",
+    "vaultImplementation": "0x9916bc6101951e1135650f2266030a68a0bc1333",
+    "weth": "0x4200000000000000000000000000000000000006",
+    "allVaultsLength": 41
+  },
+  "hyperevm": {
+    "owner": "0xbf0af5c6d308373c773ad26dcf4abdf39bf34bea",
+    "paused": false,
+    "configManager": "0x67b82362d1501a82d12883e70d20eb2f140f4518",
+    "vaultImplementation": "0x9916bc6101951e1135650f2266030a68a0bc1333",
+    "weth": "0x5555555555555555555555555555555555555555",
+    "allVaultsLength": 7
+  }
+}
