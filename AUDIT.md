@@ -41,6 +41,36 @@ holds 2 033.28 USDC + 0.0066134 cbBTC against exactly one deposit's worth of sha
 the current balance, is the finding — this is a product that solicits third-party deposits into
 owner-managed vaults.
 
+**F-1 and F-1b are reproduced by a runnable Foundry PoC** against the real `SharedVault` /
+`SharedV3Strategy` / `SharedConfigManager` / `SharedVaultPreviewLib` — see [`poc/`](./poc). It turns
+1 000 USDC-units + 1 000 cbBTC-units (~$1.05) into 1 998.00 USDC + 0.00600399 cbBTC, leaving the victim
+1.998 USDC of their original 2 000; numbers match the §3 trace.
+
+### Access model — who can actually call what
+
+The apparent tension between "no unprivileged exploit" and "F-1 exists" is a question of *which* surface.
+There are three caller tiers:
+
+| Tier | Who | Can reach | Cannot reach |
+|---|---|---|---|
+| **1 — unprivileged** | any EOA/contract, no relationship to the vault | `deposit`, `withdraw`, all views, `createVault`, **and sending an NFT to the vault** (`onERC721Received` accepts unconditionally) | `execute`, sweeps, drop/recover, role & whitelist setters |
+| **2 — vault-authorized** | `onlyAuthorized` = vault owner **OR** an admin the owner granted **OR** `isWhitelistedCaller` (the `SharedVaultAutomator`, itself gated by `OPERATOR_ROLE` + an owner-signed order) | everything in tier 1, plus **`execute`** | sweeps, drop/recover, governance |
+| **3 — operator / governance** | the vault's fixed `operator`, the ConfigManager owner, the beacon owners (all the operator Safe) | sweeps, `dropPosition`/`recoverPosition`, whitelists, fees, strategy upgrades | — |
+
+F-1's asset-moving trigger — the `execute(SWAP_AND_INCREASE)` that parks funds — lives in **tier 2**. So it
+is *not* reachable by a tier-1 outsider, and my "no fully-unprivileged exploit" verdict (which is about the
+permissionless tier-1 surface: `deposit`/`withdraw`/views) stands. What *is* tier-1 in F-1 is only the
+harmless *plant* step (anyone can send the NFT in); the step that actually moves value needs `execute()`.
+
+I confirmed tier-1 → F-1 is closed: reaching `_swapAndIncreaseLiquidity` in the vault's context requires
+the `execute` DELEGATECALL branch (`onlyAuthorized`); `grantAdminRole` is `onlyOwner`; and the one
+whitelisted caller, the automator, will only relay `execute` under `OPERATOR_ROLE` **and** a live
+owner-signed order. There is no tier-1 path in.
+
+The one place an unprivileged party *does* profit is **F-2**: there a tier-2/3 action (`dropPosition`) opens
+the window, and then a tier-1 depositor mints against the deflated book — which is exactly why F-2 is rated
+a medium "window", not a standalone unprivileged exploit.
+
 ---
 
 ## 2. How the system moves value, and what has to stay true
@@ -143,7 +173,8 @@ strictly **below** it (token1 only) — and `safeTransferFrom` both into the vau
 5. `vault.withdraw(attackerShares, [0,0], false)`.
 
 Steps 1–5 are five separate external calls; `nonReentrant` is released between them, so one attacker
-contract executes all of them in one transaction.
+contract executes all of them in one transaction. This exact sequence is implemented and asserted in
+[`poc/test/ParkAssetsPoC.t.sol`](./poc/test/ParkAssetsPoC.t.sol) (`test_F1_parkAssets_dilutesDepositors`).
 
 **Numeric trace** — Base vault #40's live state, `minTokenPrecision = 5`, USDC 6 dec → `minAmt = 10`,
 cbBTC 8 dec → `minAmt = 1000`, `S = 10e18 = 1e19`:
