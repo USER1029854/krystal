@@ -5,12 +5,14 @@ Defensive-security mapping of the `SharedVaultFactory` contract (Krystal Communi
 This is a mapping pass, not an audit — it resolves the full graph around the target (everything it depends on, everything that holds power over it, every proxy traced to running code, and live on-chain state) so a subsequent exploitability review has nothing left unlooked-at. No exploitability judgment is made here.
 
 **Start here → [`MAPPING.md`](./MAPPING.md)** — the full report.
+**Exploitability review → [`AUDIT.md`](./AUDIT.md)** — the follow-on pass that does make exploitability judgments.
 
 ## Contents
 
 | Path | What it is |
 |---|---|
 | [`MAPPING.md`](./MAPPING.md) | The full resolved graph: target, downstream dependencies, upstream authorities, live state, genuine-surroundings checks, and a ranked gap register |
+| [`AUDIT.md`](./AUDIT.md) | Exploitability audit: findings, the complete entry-point enumeration, the state-dependency/composition map, a configuration review, and an explicit statement of the off-chain boundary |
 | [`sources/`](./sources) | Complete verified Solidity source for every Krystal/Kyber-authored contract in the graph, pulled directly from the block explorer and organized one folder per contract (each folder is a self-contained compiler input — original import paths preserved) |
 | [`onchain-data/`](./onchain-data) | Raw supporting evidence: live-state snapshots, whitelist event logs, chain-presence probes, identity checks |
 
